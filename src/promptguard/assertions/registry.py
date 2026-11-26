@@ -1,0 +1,1 @@
+"""Assertion registration and lookup."""
