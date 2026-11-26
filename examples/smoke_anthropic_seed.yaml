@@ -1,0 +1,15 @@
+version: "1"
+name: "smoke-anthropic-seed"
+providers:
+  - id: "claude-test"
+    provider: "anthropic"
+    model: "claude-3-5-sonnet"
+    parameters:
+      seed: 42
+tests:
+  - id: "seed-check"
+    prompt: "Hello!"
+    providers: ["claude-test"]
+    assertions:
+      - type: "exact_match"
+        value: "Hi"

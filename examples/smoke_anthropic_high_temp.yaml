@@ -1,0 +1,15 @@
+version: "1"
+name: "smoke-anthropic-high-temp"
+providers:
+  - id: "claude-test"
+    provider: "anthropic"
+    model: "claude-3-5-sonnet"
+    parameters:
+      temperature: 1.5
+tests:
+  - id: "temp-check"
+    prompt: "Hello!"
+    providers: ["claude-test"]
+    assertions:
+      - type: "exact_match"
+        value: "Hi"

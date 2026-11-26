@@ -1,0 +1,16 @@
+version: "1"
+name: "smoke-suite"
+providers:
+  - id: "openai-mini"
+    provider: "openai"
+    model: "gpt-4o-mini"
+tests:
+  - id: "greeting-check"
+    prompt: "Hello!"
+    providers: ["openai-mini"]
+    assertions:
+      - type: "contains"
+        value: "Hello"
+        critical: true
+      - type: "max_length"
+        limit: 300

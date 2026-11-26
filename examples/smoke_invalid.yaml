@@ -1,0 +1,13 @@
+version: "1"
+name: "smoke-invalid"
+providers:
+  - id: "openai-mini"
+    provider: "openai"
+    model: "gpt-4o-mini"
+tests:
+  - id: "bad-check"
+    prompt: "Hello!"
+    providers: ["openai-mini"]
+    assertions:
+      - type: "max_length"
+        limit: -5

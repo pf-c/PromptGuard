@@ -6,7 +6,37 @@ build-backend = "hatchling.build"
 name = "llm-evaluation-harness"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "pydantic>=2.10",
+    "pyyaml>=6.0",
+    "jsonschema>=4.23",
+    "typer>=0.15",
+    "rich>=13.9",
+]
+
+[project.scripts]
+promptguard = "promptguard.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.9",
+    "pyrefly",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/promptguard"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+filterwarnings = [
+    "ignore:cannot collect test class 'Test.*':pytest.PytestCollectionWarning",
+]
