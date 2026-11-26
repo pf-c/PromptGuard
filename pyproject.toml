@@ -12,6 +12,9 @@ dependencies = [
     "jsonschema>=4.23",
     "typer>=0.15",
     "rich>=13.9",
+    "openai>=1.60",
+    "anthropic>=0.45",
+    "google-genai>=1.0",
 ]
 
 [project.scripts]
@@ -20,6 +23,7 @@ promptguard = "promptguard.cli:app"
 [dependency-groups]
 dev = [
     "pytest>=8.3",
+    "pytest-asyncio>=0.25",
     "ruff>=0.9",
     "pyrefly",
 ]
@@ -30,11 +34,13 @@ packages = ["src/promptguard"]
 [tool.ruff]
 target-version = "py313"
 line-length = 100
+extend-exclude = [".agents"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["src"]
 filterwarnings = [
