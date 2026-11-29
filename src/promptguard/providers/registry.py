@@ -24,7 +24,8 @@ class ProviderRegistry:
             "anthropic": AnthropicAdapter,
             "gemini": GeminiAdapter,
         }
-        self._cached_adapters: dict[str, BaseProviderAdapter] = {}
+        self._cached_adapters: dict[tuple[str, str | None], BaseProviderAdapter] = {}
+        self._managed_adapters: list[BaseProviderAdapter] = []
 
     def register(self, name: ProviderName | str, adapter_cls: type[BaseProviderAdapter]) -> None:
         """Register a custom adapter class for a provider name."""
@@ -38,8 +39,8 @@ class ProviderRegistry:
         client: Any | None = None,
     ) -> BaseProviderAdapter:
         """Retrieve cached adapter or instantiate new adapter for a ProviderConfig."""
-        cache_key = config.id
-        if client is None and api_key is None and cache_key in self._cached_adapters:
+        cache_key = (config.id, api_key)
+        if client is None and cache_key in self._cached_adapters:
             return self._cached_adapters[cache_key]
 
         adapter_cls = self._registry.get(config.provider)
@@ -50,13 +51,14 @@ class ProviderRegistry:
             )
 
         adapter = adapter_cls(config, api_key=api_key, client=client)
-        if client is None and api_key is None:
+        self._managed_adapters.append(adapter)
+        if client is None:
             self._cached_adapters[cache_key] = adapter
         return adapter
 
     async def aclose(self) -> None:
         """Close all managed adapter client sessions cleanly."""
-        for adapter in list(self._cached_adapters.values()):
+        for adapter in self._managed_adapters:
             try:
                 await adapter.aclose()
             except Exception as exc:
@@ -65,4 +67,5 @@ class ProviderRegistry:
                     adapter.provider_name,
                     exc,
                 )
+        self._managed_adapters.clear()
         self._cached_adapters.clear()

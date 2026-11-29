@@ -33,6 +33,18 @@ from promptguard.providers.base import (
 
 logger = logging.getLogger(__name__)
 
+_HTTPX_TIMEOUT_EXCS: tuple[type[BaseException], ...] = ()
+_HTTPX_TRANSPORT_EXCS: tuple[type[BaseException], ...] = ()
+for _mod_name in ("httpx", "httpx2"):
+    try:
+        _mod = __import__(_mod_name)
+    except ImportError:
+        continue
+    if hasattr(_mod, "TimeoutException"):
+        _HTTPX_TIMEOUT_EXCS += (_mod.TimeoutException,)
+    if hasattr(_mod, "TransportError"):
+        _HTTPX_TRANSPORT_EXCS += (_mod.TransportError,)
+
 
 class GeminiAdapter(BaseProviderAdapter):
     """Adapter for Google Gemini models using the google-genai SDK."""
@@ -70,50 +82,110 @@ class GeminiAdapter(BaseProviderAdapter):
         err_str = str(exc)
 
         if isinstance(exc, errors.APIError):
-            code = status_code or 500
-            if code in (408, 429) or "RESOURCE_EXHAUSTED" in err_str:
+            if status_code == 408:
+                return ProviderTimeoutError(
+                    err_str,
+                    provider=self.provider_name,
+                    status_code=408,
+                    request_id=request_id,
+                )
+            if status_code == 429:
                 return ProviderRateLimitError(
                     err_str,
                     retry_after=retry_after,
                     provider=self.provider_name,
-                    status_code=code,
+                    status_code=429,
                     request_id=request_id,
                 )
-            if code in (401, 403) or any(
-                s in err_str for s in ("UNAUTHENTICATED", "PERMISSION_DENIED")
-            ):
+            if status_code in (401, 403):
                 return ProviderAuthenticationError(
                     err_str,
                     provider=self.provider_name,
-                    status_code=code,
+                    status_code=status_code,
                     request_id=request_id,
                 )
-            if code == 404 or "NOT_FOUND" in err_str:
+            if status_code == 404:
                 return ProviderModelNotFoundError(
                     err_str,
                     provider=self.provider_name,
-                    status_code=code,
+                    status_code=404,
                     request_id=request_id,
                 )
-            if code in (400, 422) or "INVALID_ARGUMENT" in err_str:
+            if status_code in (400, 422):
                 return ProviderInvalidRequestError(
                     err_str,
                     provider=self.provider_name,
-                    status_code=code,
+                    status_code=status_code,
                     request_id=request_id,
                 )
-            if code >= 500 or any(s in err_str for s in ("INTERNAL", "UNAVAILABLE")):
+            if status_code is not None and status_code >= 500:
                 return ProviderServerError(
                     err_str,
                     retry_after=retry_after,
                     provider=self.provider_name,
-                    status_code=code,
+                    status_code=status_code,
                     request_id=request_id,
                 )
+
+            if status_code is None:
+                if "RESOURCE_EXHAUSTED" in err_str:
+                    return ProviderRateLimitError(
+                        err_str,
+                        retry_after=retry_after,
+                        provider=self.provider_name,
+                        status_code=429,
+                        request_id=request_id,
+                    )
+                if any(s in err_str for s in ("UNAUTHENTICATED", "PERMISSION_DENIED")):
+                    return ProviderAuthenticationError(
+                        err_str,
+                        provider=self.provider_name,
+                        status_code=401,
+                        request_id=request_id,
+                    )
+                if "NOT_FOUND" in err_str:
+                    return ProviderModelNotFoundError(
+                        err_str,
+                        provider=self.provider_name,
+                        status_code=404,
+                        request_id=request_id,
+                    )
+                if "INVALID_ARGUMENT" in err_str:
+                    return ProviderInvalidRequestError(
+                        err_str,
+                        provider=self.provider_name,
+                        status_code=400,
+                        request_id=request_id,
+                    )
+                if any(s in err_str for s in ("INTERNAL", "UNAVAILABLE")):
+                    return ProviderServerError(
+                        err_str,
+                        retry_after=retry_after,
+                        provider=self.provider_name,
+                        status_code=500,
+                        request_id=request_id,
+                    )
+
             return ProviderError(
                 err_str,
                 provider=self.provider_name,
-                status_code=code,
+                status_code=status_code or 500,
+                request_id=request_id,
+            )
+
+        if _HTTPX_TIMEOUT_EXCS and isinstance(exc, _HTTPX_TIMEOUT_EXCS):
+            return ProviderTimeoutError(
+                err_str,
+                provider=self.provider_name,
+                status_code=status_code or 408,
+                request_id=request_id,
+            )
+
+        if _HTTPX_TRANSPORT_EXCS and isinstance(exc, _HTTPX_TRANSPORT_EXCS):
+            return ProviderConnectionError(
+                err_str,
+                provider=self.provider_name,
+                status_code=status_code,
                 request_id=request_id,
             )
 
@@ -229,3 +301,12 @@ class GeminiAdapter(BaseProviderAdapter):
             finish_reason=finish_reason,
             raw_response=raw_dict,
         )
+
+    async def aclose(self) -> None:
+        """Close both the async and sync Gemini client sessions cleanly."""
+        aio_client = getattr(self._client, "aio", None)
+        if aio_client is not None and hasattr(aio_client, "aclose"):
+            res = aio_client.aclose()
+            if hasattr(res, "__await__"):
+                await res
+        await super().aclose()

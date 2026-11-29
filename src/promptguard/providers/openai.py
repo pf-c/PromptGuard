@@ -122,7 +122,14 @@ class OpenAIAdapter(BaseProviderAdapter):
             )
         if isinstance(exc, openai.APIStatusError):
             code = status_code or 500
-            if code in (408, 429):
+            if code == 408:
+                return ProviderTimeoutError(
+                    str(exc),
+                    provider=self.provider_name,
+                    status_code=code,
+                    request_id=request_id,
+                )
+            if code == 429:
                 return ProviderRateLimitError(
                     str(exc),
                     retry_after=retry_after,

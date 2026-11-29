@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -13,6 +14,9 @@ if TYPE_CHECKING:
 
 _RE_BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9_\-\.]{8,}")
 _RE_URL_KEY = re.compile(r"(?i)([?&]key=)[^&\s'\"]+")
+_RE_QUOTED_KEY_VAL = re.compile(
+    r"""(?i)((?:[a-z0-9_-]*api[_-]?key)["']?\s*[:=]\s*)(["'])([^"']+)\2"""
+)
 _RE_AUTH_HEADER = re.compile(r"(?i)(api[_-]?key[\s:=]+)[A-Za-z0-9_\-\.]{8,}")
 _RE_OPENAI_KEY = re.compile(r"sk-[A-Za-z0-9_\-]{20,}")
 _RE_GOOGLE_KEY = re.compile(r"AIza[A-Za-z0-9_\-]{30,}")
@@ -24,6 +28,7 @@ def sanitize_error_message(message: str) -> str:
         return ""
     sanitized = _RE_BEARER.sub(r"\1[REDACTED]", message)
     sanitized = _RE_URL_KEY.sub(r"\1[REDACTED]", sanitized)
+    sanitized = _RE_QUOTED_KEY_VAL.sub(r"\1\2[REDACTED]\2", sanitized)
     sanitized = _RE_AUTH_HEADER.sub(r"\1[REDACTED]", sanitized)
     sanitized = _RE_OPENAI_KEY.sub("[REDACTED]", sanitized)
     return _RE_GOOGLE_KEY.sub("[REDACTED]", sanitized)
@@ -32,7 +37,7 @@ def sanitize_error_message(message: str) -> str:
 def parse_retry_after(header_value: str | None) -> float | None:
     """Parse a Retry-After header into float seconds, supporting seconds and RFC 9110 dates.
 
-    Clamped to 0.0 if negative. Returns None if absent or unparseable.
+    Clamped to 0.0 if negative. Returns None if absent, non-finite, or unparseable.
     """
     if not header_value:
         return None
@@ -42,6 +47,8 @@ def parse_retry_after(header_value: str | None) -> float | None:
 
     try:
         val = float(val_str)
+        if not math.isfinite(val):
+            return None
         return max(0.0, val)
     except ValueError:
         pass
@@ -87,6 +94,8 @@ class SuiteValidationError(ConfigurationError):
 
 class ProviderError(PromptGuardError):
     """Base exception for provider or execution infrastructure errors (exit code 3)."""
+
+    is_retryable: bool = False
 
     def __init__(
         self,

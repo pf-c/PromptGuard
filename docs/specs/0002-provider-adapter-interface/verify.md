@@ -5,9 +5,9 @@ _Steps derived from spec 0002 acceptance criteria. `/check verify` runs these; `
 - [ ] Not applicable (logical provider adapter infrastructure) -> AC-1
 
 ## Commands
-- [ ] `uv run pytest tests/unit/test_providers.py` -> 22 unit tests passing -> AC-1, AC-2, AC-3, AC-4, AC-5, AC-6
-- [ ] `uv run ruff check .` -> clean lint check with zero errors -> AC-3
-- [ ] `uv run pyrefly check` -> clean type check with zero errors -> AC-2
+- [x] `uv run pytest tests/unit/test_providers.py` -> 22 unit tests passing -> AC-1, AC-2, AC-3, AC-4, AC-5, AC-6
+- [x] `uv run ruff check .` -> clean lint check with zero errors -> AC-3
+- [x] `uv run pyrefly check` -> clean type check with zero errors -> AC-2
 
 ## Acceptance criteria coverage
 - AC-1: Prompt normalization for strings and multi turn messages covered by `test_normalize_prompt_string` and `test_normalize_prompt_message_list`
