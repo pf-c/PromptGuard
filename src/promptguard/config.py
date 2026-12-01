@@ -96,6 +96,29 @@ def _validate_jsonpath(path: str) -> str:
     return path
 
 
+_RE_JSONPATH_INDEX = re.compile(r"^-?\d+$")
+
+
+def _is_single_quoted_key(inner: str) -> bool:
+    """Return True if inner is a single quoted string literal with no trailing tokens."""
+    if len(inner) < 2 or inner[0] not in ("'", '"'):
+        return False
+    quote_char = inner[0]
+    idx = 1
+    last = len(inner) - 1
+    while idx < last:
+        ch = inner[idx]
+        if ch == "\\":
+            if idx + 1 >= last:
+                return False
+            idx += 2
+            continue
+        if ch == quote_char:
+            return False
+        idx += 1
+    return idx == last and inner[last] == quote_char
+
+
 def _consume_bracket_segment(path: str, start: int) -> int:
     """Consume a '[...]' JSONPath segment and return the index after ']'."""
     idx = start + 1
@@ -126,6 +149,17 @@ def _consume_bracket_segment(path: str, start: int) -> int:
             if depth == 0:
                 if content_chars == 0:
                     raise ValueError("Empty bracket expression '[]' in JSONPath")
+                inner = path[start + 1 : idx].strip()
+                if not inner:
+                    raise ValueError("Empty bracket expression '[]' in JSONPath")
+                if (
+                    inner != "*"
+                    and not _RE_JSONPATH_INDEX.match(inner)
+                    and not _is_single_quoted_key(inner)
+                ):
+                    raise ValueError(
+                        f"Unsupported JSONPath bracket expression '[{inner}]'"
+                    )
                 return idx + 1
         idx += 1
         content_chars += 1
@@ -344,6 +378,15 @@ class FlakyConfig(BaseModel):
         return self
 
 
+class RateLimitConfig(BaseModel):
+    """Per-provider token-bucket rate limit configuration."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_rate: StrictFloat = Field(ge=1.0)
+    time_period: StrictFloat = Field(default=60.0, gt=0.0)
+
+
 class TestDefaultsConfig(BaseModel):
     """Suite-level default execution and generation settings."""
 
@@ -351,6 +394,8 @@ class TestDefaultsConfig(BaseModel):
 
     timeout: StrictFloat | None = Field(default=None, gt=0.0)
     max_retries: StrictInt | None = Field(default=None, ge=0)
+    concurrency: StrictInt | None = Field(default=None, ge=1)
+    rate_limit: RateLimitConfig | None = None
     flaky: FlakyConfig | None = None
     parameters: GenerationParams | None = None
     providers: list[str] | None = Field(default=None, min_length=1)
@@ -365,6 +410,8 @@ class ProviderConfig(BaseModel):
     provider: ProviderName
     model: str = Field(min_length=1)
     api_key_env: str | None = Field(default=None, min_length=1)
+    concurrency: StrictInt | None = Field(default=None, ge=1)
+    rate_limit: RateLimitConfig | None = None
     parameters: GenerationParams | None = None
 
 

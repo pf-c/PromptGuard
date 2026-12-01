@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import IntEnum
+from typing import TYPE_CHECKING, Literal
 
+from promptguard.assertions.base import AssertionResult
 from promptguard.config import (
     FlakyConfig,
     GenerationParams,
@@ -15,6 +17,59 @@ from promptguard.config import (
     merge_generation_params,
 )
 from promptguard.exceptions import ValidationIssue
+
+if TYPE_CHECKING:
+    from promptguard.providers.base import NormalizedResponse
+
+ExecutionStatus = Literal["PASS", "FAIL", "FLAKY", "ERROR", "SKIPPED"]
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationOutcome:
+    """Deterministic assertion evaluation result for a single response."""
+
+    passed: bool
+    score: float = 1.0
+    failure_reason: str | None = None
+    assertion_results: tuple[AssertionResult, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptRecord:
+    """Record of a single flaky test attempt, including API retry count."""
+
+    attempt_number: int
+    api_attempts: int
+    status: Literal["PASS", "FAIL", "ERROR"]
+    response: NormalizedResponse | None
+    evaluation: EvaluationOutcome | None
+    error_type: str | None
+    error_message: str | None
+    duration_ms: float
+
+
+@dataclass(frozen=True, slots=True)
+class TestExecutionResult:
+    """Aggregated execution result for a single (test_case, provider) pair."""
+
+    test_id: str
+    provider_id: str
+    provider: ProviderName
+    model: str
+    status: ExecutionStatus
+    attempts: tuple[AttemptRecord, ...]
+    final_response: NormalizedResponse | None
+    duration_ms: float
+
+
+@dataclass(frozen=True, slots=True)
+class SuiteExecutionResult:
+    """Aggregated execution result for an entire test suite run."""
+
+    suite_name: str
+    results: tuple[TestExecutionResult, ...]
+    total_duration_ms: float
+    aborted: bool = False
 
 
 class ExitCode(IntEnum):
