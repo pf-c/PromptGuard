@@ -728,3 +728,51 @@ def test_resolve_execution_config_fallbacks_and_overrides() -> None:
     assert resolved.flaky.max_attempts == 5
     assert resolved.flaky.pass_threshold == 4
     assert resolved.parameters.temperature is None
+
+
+def test_duplicate_provider_ids_in_defaults_and_test_providers_rejected(tmp_path: Path) -> None:
+    """Duplicate provider IDs in defaults.providers or test.providers fail validation."""
+    dup_defaults_yaml = """
+version: "1"
+name: "dup-defaults-providers"
+defaults:
+  providers: ["p1", "p1"]
+providers:
+  - id: "p1"
+    provider: "openai"
+    model: "gpt-4o"
+tests:
+  - id: "t1"
+    prompt: "hi"
+    assertions:
+      - type: "valid_json"
+"""
+    with pytest.raises(SuiteValidationError) as exc_info:
+        load_suite(_write_yaml(tmp_path, dup_defaults_yaml, name="dup_defaults_p.yaml"))
+    assert any(
+        issue.location == "defaults.providers"
+        and "Duplicate provider id 'p1'" in issue.message
+        for issue in exc_info.value.issues
+    )
+
+    dup_test_yaml = """
+version: "1"
+name: "dup-test-providers"
+providers:
+  - id: "p1"
+    provider: "openai"
+    model: "gpt-4o"
+tests:
+  - id: "t1"
+    prompt: "hi"
+    providers: ["p1", "p1"]
+    assertions:
+      - type: "valid_json"
+"""
+    with pytest.raises(SuiteValidationError) as exc_info:
+        load_suite(_write_yaml(tmp_path, dup_test_yaml, name="dup_test_p.yaml"))
+    assert any(
+        issue.location == "tests[0].providers"
+        and "Duplicate provider id 'p1'" in issue.message
+        for issue in exc_info.value.issues
+    )

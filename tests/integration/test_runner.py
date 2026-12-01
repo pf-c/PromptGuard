@@ -880,6 +880,7 @@ tests:
         encoding="utf-8",
     )
 
+    monkeypatch.setenv("PROMPTGUARD_DB", str(tmp_path / "runner-cli.db"))
     cli_runner = CliRunner()
 
     class _OwnedRegistry(ProviderRegistry):

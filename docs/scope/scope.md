@@ -2,12 +2,13 @@
 
 ## At a glance
 
-| Feature                        | Status      | Spec                                                          |
-| ------------------------------ | ----------- | ------------------------------------------------------------- |
-| Async execution engine         | in-progress | [0003](../specs/0003-async-execution-engine/index.md)         |
-| Deterministic assertion engine | in-progress | [0004](../specs/0004-deterministic-assertion-engine/index.md) |
+| Feature                        | Status | Spec                                                          |
+| ------------------------------ | ------ | ------------------------------------------------------------- |
+| Async execution engine         | done   | [0003](../specs/0003-async-execution-engine/index.md)         |
+| Deterministic assertion engine | done   | [0004](../specs/0004-deterministic-assertion-engine/index.md) |
+| Persistence and reporting      | done   | [0005](../specs/0005-persistence-and-reporting/index.md)      |
 
-## Async execution engine (in-progress)
+## Async execution engine (done)
 
 Wire the async runner, concurrency scheduler, rate limiter, and retry policies to dispatch normalized requests through the Phase 2 provider adapters.
 
@@ -23,7 +24,7 @@ Wire the async runner, concurrency scheduler, rate limiter, and retry policies t
 - [x] Verify it: /check verify async execution engine
 - [x] Test it: /test async execution engine
 
-## Deterministic assertion engine (in-progress)
+## Deterministic assertion engine (done)
 
 Implement deterministic evaluators for all 14 YAML assertion types, weighted scoring and severity rules, and wire `evaluate_assertions` as the default evaluator in `SuiteRunner.run`.
 
@@ -37,3 +38,19 @@ Implement deterministic evaluators for all 14 YAML assertion types, weighted sco
   - Runner wiring and tests: default `SuiteRunner.run` to `evaluate_assertions` and add unit and integration tests (covers **AC-1** through **AC-7**)
 - [x] Verify it: /check verify deterministic assertion engine
 - [x] Test it: /test deterministic assertion engine
+
+## Persistence and reporting (done)
+
+Persist suite runs and attempts to local SQLite with WAL mode, compare runs against compatible baselines for deterministic regression gating, and generate JSON, HTML, and JUnit XML reports.
+
+**Spec**: [0005](../specs/0005-persistence-and-reporting/index.md)
+**Done when**: Runs persist atomically in SQLite with responses redacted by default, compatible baseline comparison gates regressions deterministically, JSON/HTML/JUnit reports generate cleanly, and `run`, `history`, `compare`, and `report` CLI commands work end to end.
+
+- [x] Design it (spec)
+- [x] Build it: /develop persistence and reporting (`code in src/promptguard/storage/, src/promptguard/reporting/, src/promptguard/cli.py, pyproject.toml`)
+  - SQLite storage and migrations: add `sqlalchemy` and `jinja2` to `pyproject.toml`, `StorageError`, `DatabaseManager` with WAL mode and `PRAGMA user_version` migrations, ORM models, and `RunRepository` (covers **AC-1**, **AC-2**, **AC-3**, **AC-8**)
+  - Regression comparison: implement `compare_runs` and `ComparisonResult` with delta metrics, `SKIPPED` regression handling, and compatibility checks (covers **AC-4**)
+  - Report generators: implement deterministic JSON, Jinja2 HTML (`autoescape=True`), and JUnit XML (`xml.etree.ElementTree`) reports via `ReportGenerator` (covers **AC-5**)
+  - CLI wiring and tests: wire persistence, baseline, and report flags into `run`, add `history`, `compare`, and `report` commands, and add unit and integration tests (covers **AC-1** through **AC-8**)
+- [x] Verify it: /check verify persistence and reporting
+- [x] Test it: /test persistence and reporting

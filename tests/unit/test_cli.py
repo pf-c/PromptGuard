@@ -4,11 +4,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from promptguard.cli import app
 
 runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Isolate CLI tests from the repository's default .promptguard/promptguard.db."""
+    monkeypatch.setenv("PROMPTGUARD_DB", str(tmp_path / "test-cli.db"))
 
 
 def _write_suite(tmp_path: Path, content: str, name: str = "suite.yaml") -> Path:
@@ -172,7 +179,8 @@ def test_cli_run_exit_codes_with_mocked_runner(
             return _res
 
         monkeypatch.setattr(SuiteRunner, "run", _fake_run)
-        result = runner.invoke(app, ["run", str(suite_file), *extra_args])
+        iter_db = tmp_path / f"{status}-{len(extra_args)}.db"
+        result = runner.invoke(app, ["run", str(suite_file), "--db", str(iter_db), *extra_args])
         assert result.exit_code == expected_code
         assert "cli-test-suite" in result.output
         assert status in result.output

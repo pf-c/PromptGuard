@@ -14,6 +14,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    field_validator,
     model_validator,
 )
 
@@ -387,6 +388,18 @@ class RateLimitConfig(BaseModel):
     time_period: StrictFloat = Field(default=60.0, gt=0.0)
 
 
+def _validate_unique_provider_ids(providers: list[str] | None) -> list[str] | None:
+    """Reject duplicate provider IDs in a provider reference list."""
+    if providers is None:
+        return None
+    seen: set[str] = set()
+    for provider_id in providers:
+        if provider_id in seen:
+            raise ValueError(f"Duplicate provider id {provider_id!r}")
+        seen.add(provider_id)
+    return providers
+
+
 class TestDefaultsConfig(BaseModel):
     """Suite-level default execution and generation settings."""
 
@@ -399,6 +412,11 @@ class TestDefaultsConfig(BaseModel):
     flaky: FlakyConfig | None = None
     parameters: GenerationParams | None = None
     providers: list[str] | None = Field(default=None, min_length=1)
+
+    @field_validator("providers")
+    @classmethod
+    def _validate_unique_providers(cls, value: list[str] | None) -> list[str] | None:
+        return _validate_unique_provider_ids(value)
 
 
 class ProviderConfig(BaseModel):
@@ -437,6 +455,11 @@ class TestCaseConfig(BaseModel):
     assertions: list[AssertionConfig] = Field(min_length=1)
     flaky: FlakyConfig | None = None
     parameters: GenerationParams | None = None
+
+    @field_validator("providers")
+    @classmethod
+    def _validate_unique_providers(cls, value: list[str] | None) -> list[str] | None:
+        return _validate_unique_provider_ids(value)
 
     @model_validator(mode="after")
     def _validate_prompt(self) -> TestCaseConfig:

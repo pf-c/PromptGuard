@@ -80,6 +80,10 @@ class ConfigurationError(PromptGuardError):
     """Raised when suite loading or configuration validation fails (exit code 2)."""
 
 
+class StorageError(PromptGuardError):
+    """Raised when SQLite database connection, migration, or query fails."""
+
+
 class SuiteLoadError(ConfigurationError):
     """Raised when a test suite file cannot be read or parsed as valid YAML."""
 
