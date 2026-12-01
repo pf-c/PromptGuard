@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 
 import typer
 from rich.console import Console
@@ -24,6 +25,13 @@ from promptguard.exceptions import (
     SuiteLoadError,
     SuiteValidationError,
     sanitize_error_message,
+)
+from promptguard.integrations import (
+    CIEnvironment,
+    CIMode,
+    detect_ci_environment,
+    emit_github_integration,
+    emit_gitlab_integration,
 )
 from promptguard.reporting import ComparisonResult, GeneratedReports, ReportGenerator, compare_runs
 from promptguard.storage import (
@@ -205,6 +213,22 @@ def _validate_threshold_or_exit(score_drop_threshold: float) -> None:
         raise typer.Exit(code=int(ExitCode.CONFIG_ERROR))
 
 
+def _resolve_ci_or_exit(*, ci: str, no_ci: bool) -> CIEnvironment | None:
+    if no_ci and ci != "auto":
+        _stderr.print(
+            "[bold red]Configuration error:[/bold red] "
+            "--no-ci cannot be combined with an explicit --ci value."
+        )
+        raise typer.Exit(code=int(ExitCode.CONFIG_ERROR))
+
+    effective_mode = "none" if no_ci else ci
+    try:
+        return detect_ci_environment(mode=cast(CIMode, effective_mode))
+    except ConfigurationError as exc:
+        _stderr.print(f"[bold red]Configuration error:[/bold red] {escape(str(exc))}")
+        raise typer.Exit(code=int(ExitCode.CONFIG_ERROR)) from exc
+
+
 @app.command()
 def validate(
     path: Annotated[
@@ -330,9 +354,22 @@ def run(
         Path | None,
         typer.Option("--junit", help="Write JUnit XML report to this file path."),
     ] = None,
+    ci: Annotated[
+        str,
+        typer.Option("--ci", help="CI integration mode: auto, github, gitlab, or none."),
+    ] = "auto",
+    no_ci: Annotated[
+        bool,
+        typer.Option("--no-ci", help="Disable CI annotations and summary output."),
+    ] = False,
+    ci_summary: Annotated[
+        Path | None,
+        typer.Option("--ci-summary", help="Path to write GitLab CI Markdown summary."),
+    ] = None,
 ) -> None:
     """Validate, execute, persist, compare, and report a PromptGuard YAML test suite."""
     _validate_threshold_or_exit(score_drop_threshold)
+    ci_env = _resolve_ci_or_exit(ci=ci, no_ci=no_ci)
 
     load_result = _validate_or_exit(path)
     if strict_capabilities and load_result.warnings:
@@ -391,6 +428,11 @@ def run(
         finished_at = datetime.now(UTC)
 
         git_commit, git_branch = detect_git_metadata(path.parent)
+        if ci_env is not None:
+            if git_commit is None or git_commit == "HEAD":
+                git_commit = ci_env.commit_sha
+            if git_branch is None or git_branch == "HEAD":
+                git_branch = ci_env.branch
         metadata = RunMetadata(
             started_at=started_at,
             finished_at=finished_at,
@@ -438,6 +480,35 @@ def run(
             _stderr.print(f"[bold red]Report error:[/bold red] {escape(str(exc))}")
             raise typer.Exit(code=int(ExitCode.INTERNAL_ERROR)) from exc
         _print_generated_reports(reports)
+
+    if ci_env is not None:
+        if ci_env.provider == "github":
+            ci_warnings = emit_github_integration(
+                run_record,
+                comparison,
+                ci_env,
+                strict_flaky=strict_flaky,
+                stream=sys.stdout,
+            )
+        else:
+            summary_target = (
+                ci_summary
+                if ci_summary is not None
+                else (
+                    report_dir / "ci-summary.md"
+                    if report_dir is not None
+                    else Path(".promptguard/reports/ci-summary.md")
+                )
+            )
+            ci_warnings = emit_gitlab_integration(
+                run_record,
+                comparison,
+                ci_env,
+                summary_target,
+                strict_flaky=strict_flaky,
+            )
+        for warning in ci_warnings:
+            _stderr.print(f"[yellow]CI warning:[/yellow] {escape(warning)}")
 
     exit_code = determine_exit_code(
         execution_result,

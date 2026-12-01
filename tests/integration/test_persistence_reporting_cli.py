@@ -20,6 +20,13 @@ from promptguard.providers.base import NormalizedResponse, TokenUsage
 
 runner = CliRunner()
 
+
+@pytest.fixture(autouse=True)
+def _isolate_ci_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prevent live CI environment variables from triggering CI output during unrelated tests."""
+    for var in ("GITHUB_ACTIONS", "GITLAB_CI", "GITHUB_STEP_SUMMARY"):
+        monkeypatch.delenv(var, raising=False)
+
 SUITE_A_YAML = """
 version: "1"
 name: "e2e-suite"

@@ -1,0 +1,75 @@
+name: PromptGuard Evaluation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  promptguard:
+    name: Run PromptGuard Suite
+    runs-on: ubuntu-latest
+    # Skip fork pull requests that do not have access to repository API secrets
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.13
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Download latest main baseline database
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .promptguard
+          RUN_ID=$(gh run list \
+            --repo "${{ github.repository }}" \
+            --branch main \
+            --workflow "PromptGuard Evaluation" \
+            --status success \
+            --limit 1 \
+            --json databaseId \
+            --jq '.[0].databaseId // empty')
+          if [ -n "$RUN_ID" ]; then
+            gh run download "$RUN_ID" \
+              --repo "${{ github.repository }}" \
+              --name promptguard-history \
+              --dir .promptguard
+          fi
+
+      - name: Run PromptGuard suite
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          uv run promptguard run suite.yaml \
+            --db .promptguard/promptguard.db \
+            --report-dir .promptguard/reports
+
+      - name: Upload PromptGuard database and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: promptguard-history
+          path: |
+            .promptguard/promptguard.db
+            .promptguard/reports/report.json
+            .promptguard/reports/report.html
+            .promptguard/reports/report.junit.xml
+          if-no-files-found: warn

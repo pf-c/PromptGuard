@@ -31,6 +31,13 @@ from promptguard.providers.base import (
 from promptguard.providers.registry import ProviderRegistry
 
 
+@pytest.fixture(autouse=True)
+def _isolate_ci_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prevent live CI environment variables from triggering CI output during unrelated tests."""
+    for var in ("GITHUB_ACTIONS", "GITLAB_CI", "GITHUB_STEP_SUMMARY"):
+        monkeypatch.delenv(var, raising=False)
+
+
 class FakeAdapter(BaseProviderAdapter):
     """Deterministic fake provider adapter for integration testing."""
 

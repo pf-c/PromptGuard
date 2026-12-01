@@ -1,0 +1,62 @@
+stages:
+  - test
+
+promptguard:
+  stage: test
+  image: python:3.13-slim
+  variables:
+    UV_CACHE_DIR: "$CI_PROJECT_DIR/.uv-cache"
+    PROMPTGUARD_DB: "$CI_PROJECT_DIR/.promptguard/promptguard.db"
+  cache:
+    key:
+      files:
+        - uv.lock
+    paths:
+      - .uv-cache/
+    policy: pull-push
+  before_script:
+    - pip install --no-cache-dir uv
+    - uv sync --frozen
+    - mkdir -p .promptguard/reports
+    - |
+      python - <<'PY'
+      import os
+      import urllib.error
+      import urllib.parse
+      import urllib.request
+
+      api_url = os.environ.get("CI_API_V4_URL", "").rstrip("/")
+      project_id = os.environ.get("CI_PROJECT_ID", "")
+      ref = urllib.parse.quote(os.environ.get("CI_DEFAULT_BRANCH", "main"), safe="")
+      job = urllib.parse.quote(os.environ.get("CI_JOB_NAME", "promptguard"), safe="")
+      token = os.environ.get("CI_JOB_TOKEN", "")
+      db_path = os.environ.get("PROMPTGUARD_DB", ".promptguard/promptguard.db")
+
+      if api_url and project_id and token:
+          url = (
+              f"{api_url}/projects/{project_id}/jobs/artifacts/{ref}"
+              f"/raw/.promptguard/promptguard.db?job={job}"
+          )
+          req = urllib.request.Request(url, headers={"JOB-TOKEN": token})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp, open(db_path, "wb") as out:
+                  out.write(resp.read())
+          except (urllib.error.URLError, OSError) as exc:
+              print(f"No baseline artifact downloaded ({exc}); starting fresh.")
+      PY
+  script:
+    - |
+      uv run promptguard run suite.yaml \
+        --db "$PROMPTGUARD_DB" \
+        --report-dir .promptguard/reports
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - .promptguard/promptguard.db
+      - .promptguard/reports/report.json
+      - .promptguard/reports/report.html
+      - .promptguard/reports/report.junit.xml
+      - .promptguard/reports/ci-summary.md
+    reports:
+      junit: .promptguard/reports/report.junit.xml

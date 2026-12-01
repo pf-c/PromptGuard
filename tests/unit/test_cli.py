@@ -14,8 +14,10 @@ runner = CliRunner()
 
 @pytest.fixture(autouse=True)
 def _isolate_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Isolate CLI tests from the repository's default .promptguard/promptguard.db."""
+    """Isolate CLI tests from the repository's default .promptguard/promptguard.db and CI env."""
     monkeypatch.setenv("PROMPTGUARD_DB", str(tmp_path / "test-cli.db"))
+    for var in ("GITHUB_ACTIONS", "GITLAB_CI", "GITHUB_STEP_SUMMARY"):
+        monkeypatch.delenv(var, raising=False)
 
 
 def _write_suite(tmp_path: Path, content: str, name: str = "suite.yaml") -> Path:

@@ -4,9 +4,12 @@
 
 | Feature                        | Status | Spec                                                          |
 | ------------------------------ | ------ | ------------------------------------------------------------- |
-| Async execution engine         | done   | [0003](../specs/0003-async-execution-engine/index.md)         |
-| Deterministic assertion engine | done   | [0004](../specs/0004-deterministic-assertion-engine/index.md) |
-| Persistence and reporting      | done   | [0005](../specs/0005-persistence-and-reporting/index.md)      |
+| Async execution engine         | done    | [0003](../specs/0003-async-execution-engine/index.md)         |
+| Deterministic assertion engine | done    | [0004](../specs/0004-deterministic-assertion-engine/index.md) |
+| Persistence and reporting      | done    | [0005](../specs/0005-persistence-and-reporting/index.md)      |
+| CI integrations                | done    | [0006](../specs/0006-ci-integrations/index.md)                |
+| End to end test suite          | planned |                                                               |
+| Documentation and release prep | planned |                                                               |
 
 ## Async execution engine (done)
 
@@ -54,3 +57,35 @@ Persist suite runs and attempts to local SQLite with WAL mode, compare runs agai
   - CLI wiring and tests: wire persistence, baseline, and report flags into `run`, add `history`, `compare`, and `report` commands, and add unit and integration tests (covers **AC-1** through **AC-8**)
 - [x] Verify it: /check verify persistence and reporting
 - [x] Test it: /test persistence and reporting
+
+## CI integrations (done)
+
+Add GitHub Actions and GitLab CI support so teams can run PromptGuard in CI, upload SQLite history artifacts, and surface regression summaries.
+
+**Spec**: [0006](../specs/0006-ci-integrations/index.md)
+**Done when:** `src/promptguard/integrations/github.py` and `src/promptguard/integrations/gitlab.py` are implemented with tests, and starter CI workflow templates exist for GitHub Actions and GitLab CI.
+
+- [x] Design it (spec)
+- [x] Build it: /develop ci integrations (`code in src/promptguard/integrations/, src/promptguard/cli.py, examples/ci/, .github/workflows/`)
+  - [x] CI detection and summary formatting: implement `CIEnvironment`, `detect_ci_environment`, escaping, and `format_markdown_summary` in `src/promptguard/integrations/base.py` (covers **AC-1**, **AC-3**, **AC-4**)
+  - [x] Provider emitters and CLI wiring: implement `github.py` and `gitlab.py` emitters and wire `--ci`, `--no-ci`, `--ci-summary`, git fallback, and warning handling into `promptguard run` (covers **AC-2**, **AC-3**, **AC-4**, **AC-5**)
+  - [x] Workflow templates and live CI: add `examples/ci/github-actions.yml`, `examples/ci/gitlab-ci.yml`, and `.github/workflows/ci.yml` targeting Python 3.13 with artifact persistence and mocked self check (covers **AC-6**, **AC-7**)
+  - [x] Automated tests: add unit and integration tests for detection, escaping, redaction, error handling, CLI flags, and YAML templates, plus isolate CI env vars in existing CLI fixtures (covers **AC-1** through **AC-7**)
+- [x] Verify it: /check verify ci integrations
+- [x] Test it: /test ci integrations
+
+## End to end test suite · planned
+
+Test the complete workflow from YAML loading through provider execution, deterministic assertions, SQLite persistence, baseline comparison, and report generation using mocked HTTP responses.
+
+**Done when:** `tests/e2e/` covers passing, failing, flaky, and regression scenarios end to end with mocked HTTP responses and no live API calls in default CI runs.
+
+- [ ] Build it: `/develop end to end test suite`
+
+## Documentation and release prep · planned
+
+Write user documentation, verify package builds from `pyproject.toml`, and complete release preparation checks.
+
+**Done when:** `README.md` documents installation, YAML suites, CLI commands, and CI usage, `uv build` produces clean distributions, and release checks pass.
+
+- [ ] Build it: `/develop documentation and release prep`
