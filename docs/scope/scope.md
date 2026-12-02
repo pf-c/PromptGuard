@@ -8,8 +8,8 @@
 | Deterministic assertion engine | done    | [0004](../specs/0004-deterministic-assertion-engine/index.md) |
 | Persistence and reporting      | done    | [0005](../specs/0005-persistence-and-reporting/index.md)      |
 | CI integrations                | done    | [0006](../specs/0006-ci-integrations/index.md)                |
-| End to end test suite          | planned |                                                               |
-| Documentation and release prep | planned |                                                               |
+| End to end test suite          | done    |                                                               |
+| Documentation and release prep | done    |                                                               |
 
 ## Async execution engine (done)
 
@@ -74,18 +74,18 @@ Add GitHub Actions and GitLab CI support so teams can run PromptGuard in CI, upl
 - [x] Verify it: /check verify ci integrations
 - [x] Test it: /test ci integrations
 
-## End to end test suite · planned
+## End to end test suite (done)
 
 Test the complete workflow from YAML loading through provider execution, deterministic assertions, SQLite persistence, baseline comparison, and report generation using mocked HTTP responses.
 
 **Done when:** `tests/e2e/` covers passing, failing, flaky, and regression scenarios end to end with mocked HTTP responses and no live API calls in default CI runs.
 
-- [ ] Build it: `/develop end to end test suite`
+- [x] Build it: `/develop end to end test suite` (`code in tests/e2e/`)
 
-## Documentation and release prep · planned
+## Documentation and release prep (done)
 
 Write user documentation, verify package builds from `pyproject.toml`, and complete release preparation checks.
 
 **Done when:** `README.md` documents installation, YAML suites, CLI commands, and CI usage, `uv build` produces clean distributions, and release checks pass.
 
-- [ ] Build it: `/develop documentation and release prep`
+- [x] Build it: `/develop documentation and release prep` (`README.md`, `pyproject.toml`)
