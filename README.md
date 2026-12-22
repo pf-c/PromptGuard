@@ -1,5 +1,5 @@
 # PromptGuard
-
+[![CI](https://github.com/pf-c/PromptGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/pf-c/PromptGuard/actions/workflows/ci.yml)
 PromptGuard is a deterministic regression testing framework for LLM powered applications. You define test suites in YAML, run them concurrently across OpenAI, Anthropic, and Google Gemini, evaluate responses with deterministic assertions only, persist run history in local SQLite, and compare against previous CI runs.
 
 PromptGuard never uses LLM judges, semantic similarity embeddings, or probabilistic scoring. Identical inputs and configurations always produce identical scores.
